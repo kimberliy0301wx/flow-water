@@ -1,0 +1,1203 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Liquid Camera H5</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --glass: rgba(8, 14, 22, 0.54);
+      --line: rgba(255, 255, 255, 0.16);
+      --text: rgba(255, 255, 255, 0.92);
+      --muted: rgba(255, 255, 255, 0.68);
+      --active: rgba(121, 226, 255, 0.95);
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      overflow: hidden;
+      background: #03070b;
+      color: var(--text);
+      font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      letter-spacing: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    #camera {
+      position: fixed;
+      width: 1px;
+      height: 1px;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    #stage {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      display: block;
+      touch-action: none;
+      background: radial-gradient(circle at 50% 40%, #102336 0, #03070b 52%, #010204 100%);
+    }
+
+    .hud {
+      position: fixed;
+      z-index: 5;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      pointer-events: auto;
+    }
+
+    .mode-bar {
+      left: 50%;
+      bottom: calc(18px + env(safe-area-inset-bottom));
+      transform: translateX(-50%);
+      padding: 6px;
+      border: 1px solid var(--line);
+      border-radius: 999px;
+      background: var(--glass);
+      backdrop-filter: blur(18px) saturate(1.2);
+      box-shadow: 0 18px 70px rgba(0, 0, 0, 0.35);
+    }
+
+    button {
+      appearance: none;
+      min-width: 92px;
+      height: 42px;
+      border: 1px solid transparent;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.07);
+      color: var(--muted);
+      font: 700 12px/1 ui-sans-serif, system-ui, sans-serif;
+      letter-spacing: 0.08em;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    button:active {
+      transform: translateY(1px);
+    }
+
+    button.active {
+      border-color: rgba(121, 226, 255, 0.45);
+      background: linear-gradient(180deg, rgba(121, 226, 255, 0.30), rgba(49, 138, 184, 0.22));
+      color: white;
+      box-shadow: inset 0 0 22px rgba(121, 226, 255, 0.16), 0 6px 24px rgba(66, 180, 230, 0.18);
+    }
+
+    #switchCamera {
+      top: calc(14px + env(safe-area-inset-top));
+      right: calc(14px + env(safe-area-inset-right));
+      width: 48px;
+      min-width: 48px;
+      height: 48px;
+      padding: 0;
+      border: 1px solid var(--line);
+      border-radius: 50%;
+      background: var(--glass);
+      color: white;
+      backdrop-filter: blur(18px) saturate(1.2);
+      box-shadow: 0 14px 48px rgba(0, 0, 0, 0.34);
+      font-size: 11px;
+      letter-spacing: 0.06em;
+    }
+
+    #status {
+      left: calc(14px + env(safe-area-inset-left));
+      top: calc(14px + env(safe-area-inset-top));
+      max-width: min(64vw, 520px);
+      padding: 10px 12px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: rgba(3, 7, 11, 0.48);
+      color: var(--muted);
+      backdrop-filter: blur(16px) saturate(1.15);
+      font: 500 12px/1.35 ui-sans-serif, system-ui, sans-serif;
+    }
+
+    #errorBox {
+      position: fixed;
+      left: 14px;
+      right: 14px;
+      top: 78px;
+      z-index: 8;
+      display: none;
+      max-height: calc(100vh - 160px);
+      overflow: auto;
+      padding: 14px;
+      border: 1px solid rgba(255, 96, 108, 0.45);
+      border-radius: 12px;
+      background: rgba(30, 4, 10, 0.86);
+      color: #ffe6e8;
+      box-shadow: 0 22px 90px rgba(0, 0, 0, 0.48);
+      white-space: pre-wrap;
+      font: 12px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    #startCard {
+      position: fixed;
+      left: 50%;
+      top: 50%;
+      z-index: 7;
+      display: none;
+      width: min(86vw, 360px);
+      transform: translate(-50%, -50%);
+      padding: 18px;
+      border: 1px solid rgba(121, 226, 255, 0.26);
+      border-radius: 16px;
+      background: rgba(3, 7, 11, 0.72);
+      color: var(--text);
+      box-shadow: 0 24px 90px rgba(0, 0, 0, 0.46);
+      backdrop-filter: blur(20px) saturate(1.24);
+      text-align: center;
+    }
+
+    #startCard.visible {
+      display: block;
+    }
+
+    #startTitle {
+      margin: 0 0 8px;
+      font: 800 18px/1.25 ui-sans-serif, system-ui, sans-serif;
+    }
+
+    #startHint {
+      margin: 0 0 16px;
+      color: var(--muted);
+      font: 500 13px/1.45 ui-sans-serif, system-ui, sans-serif;
+    }
+
+    #startCamera {
+      width: 100%;
+      height: 46px;
+      border-color: rgba(121, 226, 255, 0.38);
+      background: linear-gradient(180deg, rgba(121, 226, 255, 0.31), rgba(35, 116, 166, 0.25));
+      color: white;
+    }
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4/hands.js"></script>
+</head>
+<body>
+  <video id="camera" autoplay muted playsinline></video>
+  <canvas id="stage" aria-label="camera water shader"></canvas>
+
+  <div id="status" class="hud">正在初始化 WebGL...</div>
+  <div id="startCard" class="visible">
+    <p id="startTitle">开启摄像头</p>
+    <p id="startHint">点击后允许摄像头权限，水波纹会实时叠加在画面上。</p>
+    <button id="startCamera" type="button">开启摄像头</button>
+  </div>
+  <button id="switchCamera" class="hud" type="button" title="切换前后摄像头">CAM</button>
+  <div class="hud mode-bar" role="group" aria-label="render mode">
+    <button id="liquidMode" class="active" type="button">LIQUID</button>
+    <button id="crystalMode" type="button">CRYSTAL</button>
+  </div>
+  <pre id="errorBox"></pre>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const video = document.getElementById("camera");
+      const canvas = document.getElementById("stage");
+      const statusEl = document.getElementById("status");
+      const errorBox = document.getElementById("errorBox");
+      const liquidBtn = document.getElementById("liquidMode");
+      const crystalBtn = document.getElementById("crystalMode");
+      const switchBtn = document.getElementById("switchCamera");
+      const startCard = document.getElementById("startCard");
+      const startBtn = document.getElementById("startCamera");
+      const startHint = document.getElementById("startHint");
+
+      const MAX_TIPS = 10;
+      const TIP_IDS = [4, 8, 12, 16, 20];
+      const DPR_MAX = 2;
+      const SIM_MAX_SIDE = 640;
+      const SIM_SCALE = 0.58;
+
+      let gl;
+      let quadBuffer;
+      let videoTexture;
+      let simProgram;
+      let renderProgram;
+      let simUniforms;
+      let renderUniforms;
+      let simA;
+      let simB;
+      let simInfo;
+      let simWidth = 0;
+      let simHeight = 0;
+      let mode = 0;
+      let facingMode = "user";
+      let stream = null;
+      let cameraDevices = [];
+      let activeDeviceId = "";
+      let cameraStarting = false;
+      let hands = null;
+      let handsBusy = false;
+      let handLoopStarted = false;
+      let cameraReady = false;
+      let lastErrorText = "";
+      let lastVideoUploadAt = 0;
+
+      const tips = Array.from({ length: MAX_TIPS }, () => ({
+        x: 0.5,
+        y: 0.5,
+        px: 0.5,
+        py: 0.5,
+        active: 0,
+        strength: 0,
+        radius: 0.02,
+        updatedAt: -1
+      }));
+
+      const manualTip = {
+        x: 0.5,
+        y: 0.5,
+        px: 0.5,
+        py: 0.5,
+        active: 0,
+        strength: 0,
+        radius: 0.035,
+        updatedAt: -1
+      };
+
+      const VS = `
+attribute vec2 aPosition;
+varying vec2 vUv;
+
+void main() {
+  vUv = aPosition * 0.5 + 0.5;
+  gl_Position = vec4(aPosition, 0.0, 1.0);
+}
+`;
+
+      const SIM_FS = `
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+
+varying vec2 vUv;
+
+uniform sampler2D uState;
+uniform vec2 uTexel;
+uniform vec2 uResolution;
+uniform vec4 uTips[10];
+uniform vec4 uTipData[10];
+uniform float uEncoded;
+uniform float uMode;
+uniform float uTime;
+
+float unpack16(vec2 v) {
+  return dot(v, vec2(1.0, 1.0 / 255.0)) * 2.0 - 1.0;
+}
+
+vec2 pack16(float v) {
+  float value = clamp(v * 0.5 + 0.5, 0.0, 1.0);
+  vec2 enc = fract(vec2(1.0, 255.0) * value);
+  enc.x -= enc.y * (1.0 / 255.0);
+  return enc;
+}
+
+float heightAt(vec2 uv) {
+  vec4 s = texture2D(uState, uv);
+  return mix(s.r, unpack16(s.rg), uEncoded);
+}
+
+float sdCapsule(vec2 p, vec2 a, vec2 b, float r) {
+  vec2 pa = p - a;
+  vec2 ba = b - a;
+  float h = clamp(dot(pa, ba) / max(dot(ba, ba), 0.000001), 0.0, 1.0);
+  return length(pa - ba * h) - r;
+}
+
+void main() {
+  vec4 state = texture2D(uState, vUv);
+  float h = mix(state.r, unpack16(state.rg), uEncoded);
+  float prev = mix(state.g, unpack16(state.ba), uEncoded);
+
+  vec2 ex = vec2(uTexel.x, 0.0);
+  vec2 ey = vec2(0.0, uTexel.y);
+  float n = heightAt(vUv + ey);
+  float s = heightAt(vUv - ey);
+  float e = heightAt(vUv + ex);
+  float w = heightAt(vUv - ex);
+  float ne = heightAt(vUv + ex + ey);
+  float nw = heightAt(vUv - ex + ey);
+  float se = heightAt(vUv + ex - ey);
+  float sw = heightAt(vUv - ex - ey);
+
+  float lap = (4.0 * (n + s + e + w) + (ne + nw + se + sw) - 20.0 * h) / 6.0;
+  float vel = h - prev;
+  float amp = max(abs(h), abs(vel));
+  float crystal = step(0.5, uMode);
+
+  float inertia = smoothstep(0.012, 0.34, amp);
+  float dampingFast = mix(0.858, 0.812, crystal);
+  float dampingSlow = mix(0.992, 0.986, crystal);
+  float damping = mix(dampingFast, dampingSlow, inertia);
+  float speed = mix(0.145, 0.188, crystal);
+
+  float nextH = h + vel * damping + lap * speed;
+  nextH -= h * mix(0.010, 0.004, inertia);
+
+  vec2 aspect = vec2(uResolution.x / uResolution.y, 1.0);
+  vec2 p = vUv * aspect;
+  float pressure = 0.0;
+  float ring = 0.0;
+
+  for (int i = 0; i < 10; i++) {
+    vec4 t = uTips[i];
+    vec4 d = uTipData[i];
+    vec2 a = t.zw * aspect;
+    vec2 b = t.xy * aspect;
+    float radius = d.z;
+    float sdf = sdCapsule(p, a, b, radius);
+    float core = 1.0 - smoothstep(0.0, radius * 1.65, sdf);
+    float edge = smoothstep(-radius * 0.55, 0.0, sdf) * (1.0 - smoothstep(0.0, radius * 1.75, sdf));
+    float motion = length((t.xy - t.zw) * aspect);
+    float activity = d.x;
+    pressure += core * d.y * activity;
+    ring += edge * d.y * activity * (0.35 + motion * 18.0);
+  }
+
+  float target = pressure * mix(0.20, 0.16, crystal);
+  float wrap = clamp(pressure * mix(0.12, 0.16, crystal), 0.0, 0.58);
+  nextH += (target - h) * wrap;
+  nextH += ring * mix(0.020, 0.034, crystal) * (0.62 + 0.38 * sin(uTime * 7.0));
+  nextH = clamp(nextH, -0.96, 0.96);
+
+  vec4 direct = vec4(nextH, h, 0.0, 1.0);
+  vec4 packedState = vec4(pack16(nextH), pack16(h));
+  gl_FragColor = mix(direct, packedState, uEncoded);
+}
+`;
+
+      const RENDER_FS = `
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
+precision mediump float;
+#endif
+
+varying vec2 vUv;
+
+uniform sampler2D uVideo;
+uniform sampler2D uWave;
+uniform vec2 uResolution;
+uniform vec2 uVideoSize;
+uniform vec2 uSimTexel;
+uniform float uEncoded;
+uniform float uMirror;
+uniform float uMode;
+uniform float uTime;
+
+float unpack16(vec2 v) {
+  return dot(v, vec2(1.0, 1.0 / 255.0)) * 2.0 - 1.0;
+}
+
+float waveAt(vec2 uv) {
+  vec4 s = texture2D(uWave, uv);
+  return mix(s.r, unpack16(s.rg), uEncoded);
+}
+
+vec2 fitVideoUv(vec2 uv) {
+  float canvasAspect = uResolution.x / uResolution.y;
+  float videoAspect = max(uVideoSize.x / max(uVideoSize.y, 1.0), 0.0001);
+  float ratio = canvasAspect / videoAspect;
+  float wide = step(1.0, ratio);
+  float xScale = mix(ratio, 1.0, wide);
+  float yScale = mix(1.0, 1.0 / ratio, wide);
+  vec2 fitted = (uv - 0.5) * vec2(xScale, yScale) + 0.5;
+  fitted.x = mix(fitted.x, 1.0 - fitted.x, uMirror);
+  return clamp(fitted, 0.001, 0.999);
+}
+
+vec3 videoAt(vec2 uv) {
+  return texture2D(uVideo, fitVideoUv(uv)).rgb;
+}
+
+void main() {
+  float crystal = step(0.5, uMode);
+  vec2 ex = vec2(uSimTexel.x, 0.0);
+  vec2 ey = vec2(0.0, uSimTexel.y);
+
+  float h = waveAt(vUv);
+  float hL = waveAt(vUv - ex);
+  float hR = waveAt(vUv + ex);
+  float hD = waveAt(vUv - ey);
+  float hU = waveAt(vUv + ey);
+  float hNE = waveAt(vUv + ex + ey);
+  float hNW = waveAt(vUv - ex + ey);
+  float hSE = waveAt(vUv + ex - ey);
+  float hSW = waveAt(vUv - ex - ey);
+
+  vec2 grad = vec2(hR - hL, hU - hD);
+  vec2 faceted = floor(grad * 78.0 + 0.5) / 78.0;
+  grad = mix(grad, faceted, crystal * 0.42);
+
+  float lap = (4.0 * (hL + hR + hU + hD) + (hNE + hNW + hSE + hSW) - 20.0 * h) / 6.0;
+  float peakLens = max(-lap, 0.0) * smoothstep(0.010, 0.18, h);
+  vec2 offset = grad * (mix(0.105, 0.135, crystal) + peakLens * mix(1.15, 1.55, crystal));
+  vec2 chroma = vec2(-grad.y, grad.x) * mix(0.010, 0.020, crystal);
+
+  float r = videoAt(vUv + offset * 1.18 + chroma * 0.35).r;
+  float g = videoAt(vUv + offset).g;
+  float b = videoAt(vUv + offset * 0.84 - chroma * 0.25).b;
+  vec3 col = vec3(r, g, b);
+
+  vec3 normal = normalize(vec3(-grad.x * 24.0, -grad.y * 24.0, 1.0));
+  vec3 viewDir = vec3(0.0, 0.0, 1.0);
+  float ndv = clamp(dot(normal, viewDir), 0.0, 1.0);
+  float f0 = mix(0.024, 0.070, crystal);
+  float fresnel = f0 + (1.0 - f0) * pow(1.0 - ndv, 5.0);
+
+  vec3 reflected = mix(vec3(0.10, 0.42, 0.62), vec3(1.0, 0.94, 0.78), smoothstep(-0.45, 0.85, normal.y));
+  col = mix(col, reflected, fresnel * mix(0.46, 0.62, crystal));
+
+  float crest = smoothstep(0.0, 0.24, h);
+  float trough = smoothstep(0.0, 0.24, -h);
+  col += vec3(0.30, 0.14, 0.035) * crest * 0.50;
+  col -= vec3(0.025, 0.080, 0.170) * trough * 0.65;
+  col *= 1.0 + h * 0.25 - trough * 0.10;
+
+  vec3 lightDir = normalize(vec3(-0.32, -0.54, 0.78));
+  vec3 halfDir = normalize(lightDir + viewDir);
+  float ndh = max(dot(normal, halfDir), 0.0);
+  float sharp = pow(ndh, mix(118.0, 255.0, crystal)) * mix(0.88, 1.20, crystal);
+  float sheen = pow(ndh, mix(9.0, 15.0, crystal)) * mix(0.16, 0.24, crystal);
+  col += sharp * vec3(1.00, 0.93, 0.72);
+  col += sheen * vec3(0.35, 0.68, 1.00);
+
+  float slopeGlow = smoothstep(0.006, 0.085, length(grad));
+  col += slopeGlow * fresnel * vec3(0.08, 0.22, 0.34);
+  float vignette = smoothstep(0.92, 0.34, distance(vUv, vec2(0.5)));
+  col *= mix(0.82, 1.04, vignette);
+
+  col = pow(clamp(col, 0.0, 1.0), vec3(0.96));
+  gl_FragColor = vec4(col, 1.0);
+}
+`;
+
+      function setStatus(text) {
+        statusEl.textContent = text;
+      }
+
+      function numberSource(source) {
+        return source.split("\n").map((line, index) => {
+          return String(index + 1).padStart(3, " ") + " | " + line;
+        }).join("\n");
+      }
+
+      function showError(title, detail, source) {
+        const body = [title, detail || ""];
+        if (source) body.push(numberSource(source));
+        const text = body.filter(Boolean).join("\n\n");
+        if (text === lastErrorText) return;
+        lastErrorText = text;
+        errorBox.style.display = "block";
+        errorBox.textContent = text;
+        setStatus("出现错误，详情见页面红色面板。");
+      }
+
+      function clearError() {
+        lastErrorText = "";
+        errorBox.style.display = "none";
+        errorBox.textContent = "";
+      }
+
+      function setStartCard(visible, hint) {
+        startCard.classList.toggle("visible", !!visible);
+        if (hint) startHint.textContent = hint;
+      }
+
+      window.addEventListener("error", (event) => {
+        showError("JavaScript error", event.message + "\n" + (event.filename || "") + ":" + (event.lineno || 0));
+      });
+
+      window.addEventListener("unhandledrejection", (event) => {
+        const reason = event.reason;
+        showError("Unhandled promise rejection", reason && reason.stack ? reason.stack : String(reason));
+      });
+
+      function clamp01(value) {
+        return Math.max(0, Math.min(1, value));
+      }
+
+      function compileShader(type, source, label) {
+        const shader = gl.createShader(type);
+        gl.shaderSource(shader, source);
+        gl.compileShader(shader);
+        if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+          const log = gl.getShaderInfoLog(shader) || "No shader log returned.";
+          showError("Shader compile failed: " + label, log, source);
+          gl.deleteShader(shader);
+          throw new Error(log);
+        }
+        return shader;
+      }
+
+      function createProgram(vertexSource, fragmentSource, label) {
+        const vs = compileShader(gl.VERTEX_SHADER, vertexSource, label + " vertex");
+        const fs = compileShader(gl.FRAGMENT_SHADER, fragmentSource, label + " fragment");
+        const program = gl.createProgram();
+        gl.attachShader(program, vs);
+        gl.attachShader(program, fs);
+        gl.bindAttribLocation(program, 0, "aPosition");
+        gl.linkProgram(program);
+        gl.deleteShader(vs);
+        gl.deleteShader(fs);
+        if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+          const log = gl.getProgramInfoLog(program) || "No program log returned.";
+          showError("Shader link failed: " + label, log);
+          gl.deleteProgram(program);
+          throw new Error(log);
+        }
+        return program;
+      }
+
+      function getUniforms(program, names) {
+        const out = {};
+        names.forEach((name) => {
+          out[name] = gl.getUniformLocation(program, name);
+        });
+        return out;
+      }
+
+      function createTexture(width, height, type) {
+        const tex = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, tex);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, width, height, 0, gl.RGBA, type, null);
+        return tex;
+      }
+
+      function createTarget(width, height, type) {
+        const texture = createTexture(width, height, type);
+        const framebuffer = gl.createFramebuffer();
+        gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
+        const status = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        if (status !== gl.FRAMEBUFFER_COMPLETE) {
+          gl.deleteFramebuffer(framebuffer);
+          gl.deleteTexture(texture);
+          throw new Error("Framebuffer incomplete: 0x" + status.toString(16));
+        }
+        return { texture, framebuffer, width, height };
+      }
+
+      function clearTarget(target, encoded) {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, target.framebuffer);
+        gl.viewport(0, 0, target.width, target.height);
+        const usesEncodedStorage = encoded == null ? !!(simInfo && simInfo.encoded) : !!encoded;
+        if (usesEncodedStorage) {
+          gl.clearColor(0.4980392157, 0.5, 0.4980392157, 0.5);
+        } else {
+          gl.clearColor(0, 0, 0, 1);
+        }
+        gl.clear(gl.COLOR_BUFFER_BIT);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      }
+
+      function deleteTarget(target) {
+        if (!target) return;
+        gl.deleteFramebuffer(target.framebuffer);
+        gl.deleteTexture(target.texture);
+      }
+
+      function testRenderableType(type) {
+        let texture = null;
+        let framebuffer = null;
+        try {
+          texture = gl.createTexture();
+          gl.bindTexture(gl.TEXTURE_2D, texture);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 8, 8, 0, gl.RGBA, type, null);
+          framebuffer = gl.createFramebuffer();
+          gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
+          gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
+          return gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+        } catch (err) {
+          return false;
+        } finally {
+          gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+          gl.bindTexture(gl.TEXTURE_2D, null);
+          if (framebuffer) gl.deleteFramebuffer(framebuffer);
+          if (texture) gl.deleteTexture(texture);
+        }
+      }
+
+      function chooseSimulationFormat() {
+        const halfExt = gl.getExtension("OES_texture_half_float");
+        gl.getExtension("EXT_color_buffer_half_float");
+        const floatExt = gl.getExtension("OES_texture_float");
+        gl.getExtension("WEBGL_color_buffer_float");
+
+        if (halfExt && testRenderableType(halfExt.HALF_FLOAT_OES)) {
+          return { type: halfExt.HALF_FLOAT_OES, encoded: 0, label: "half-float" };
+        }
+        if (floatExt && testRenderableType(gl.FLOAT)) {
+          return { type: gl.FLOAT, encoded: 0, label: "float" };
+        }
+        return { type: gl.UNSIGNED_BYTE, encoded: 1, label: "8-bit encoded" };
+      }
+
+      function resize() {
+        if (!gl || !simInfo) return;
+        const dpr = Math.min(window.devicePixelRatio || 1, DPR_MAX);
+        const width = Math.max(2, Math.round(window.innerWidth * dpr));
+        const height = Math.max(2, Math.round(window.innerHeight * dpr));
+        if (canvas.width !== width || canvas.height !== height) {
+          canvas.width = width;
+          canvas.height = height;
+        }
+
+        const rawSimW = Math.max(2, Math.round(width * SIM_SCALE));
+        const rawSimH = Math.max(2, Math.round(height * SIM_SCALE));
+        const maxSide = Math.max(rawSimW, rawSimH);
+        const simDown = Math.min(1, SIM_MAX_SIDE / maxSide);
+        const nextSimW = Math.max(2, Math.round(rawSimW * simDown));
+        const nextSimH = Math.max(2, Math.round(rawSimH * simDown));
+
+        if (nextSimW !== simWidth || nextSimH !== simHeight) {
+          simWidth = nextSimW;
+          simHeight = nextSimH;
+          deleteTarget(simA);
+          deleteTarget(simB);
+          simA = createTarget(simWidth, simHeight, simInfo.type);
+          simB = createTarget(simWidth, simHeight, simInfo.type);
+          clearTarget(simA, simInfo.encoded);
+          clearTarget(simB, simInfo.encoded);
+        }
+      }
+
+      function createVideoTexture() {
+        const texture = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, texture);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        const pixel = new Uint8Array([4, 8, 14, 255]);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, pixel);
+        return texture;
+      }
+
+      function updateVideoTexture(now) {
+        if (!cameraReady || video.readyState < 2) return;
+        if (now - lastVideoUploadAt < 8) return;
+        lastVideoUploadAt = now;
+        gl.bindTexture(gl.TEXTURE_2D, videoTexture);
+        try {
+          gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, video);
+        } catch (err) {
+          showError("Camera texture upload failed", err.message || String(err));
+        }
+      }
+
+      function drawQuad(program) {
+        gl.useProgram(program);
+        gl.bindBuffer(gl.ARRAY_BUFFER, quadBuffer);
+        gl.enableVertexAttribArray(0);
+        gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+        gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+      }
+
+      function buildTipUniforms(now) {
+        const tipArray = new Float32Array(MAX_TIPS * 4);
+        const dataArray = new Float32Array(MAX_TIPS * 4);
+        for (let i = 0; i < MAX_TIPS; i++) {
+          const t = tips[i];
+          const age = now - t.updatedAt;
+          const alive = 1 - clamp01((age - 180) / 420);
+          const baseActive = t.active * alive;
+          let src = t;
+
+          if (manualTip.active > 0 && i === MAX_TIPS - 1) {
+            const mage = now - manualTip.updatedAt;
+            const malive = 1 - clamp01((mage - 120) / 360);
+            if (malive > baseActive) src = manualTip;
+          }
+
+          const finalAge = now - src.updatedAt;
+          const fade = 1 - clamp01((finalAge - 180) / 420);
+          const active = src.active * fade;
+          const o = i * 4;
+          tipArray[o + 0] = src.x;
+          tipArray[o + 1] = src.y;
+          tipArray[o + 2] = src.px;
+          tipArray[o + 3] = src.py;
+          dataArray[o + 0] = active;
+          dataArray[o + 1] = src.strength * active;
+          dataArray[o + 2] = src.radius;
+          dataArray[o + 3] = 0;
+        }
+        return { tipArray, dataArray };
+      }
+
+      function simulate(now) {
+        gl.bindFramebuffer(gl.FRAMEBUFFER, simB.framebuffer);
+        gl.viewport(0, 0, simB.width, simB.height);
+        gl.useProgram(simProgram);
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, simA.texture);
+        gl.uniform1i(simUniforms.uState, 0);
+        gl.uniform2f(simUniforms.uTexel, 1 / simWidth, 1 / simHeight);
+        gl.uniform2f(simUniforms.uResolution, canvas.width, canvas.height);
+        gl.uniform1f(simUniforms.uEncoded, simInfo.encoded);
+        gl.uniform1f(simUniforms.uMode, mode);
+        gl.uniform1f(simUniforms.uTime, now * 0.001);
+        const uniforms = buildTipUniforms(now);
+        gl.uniform4fv(simUniforms["uTips[0]"], uniforms.tipArray);
+        gl.uniform4fv(simUniforms["uTipData[0]"], uniforms.dataArray);
+        drawQuad(simProgram);
+        const tmp = simA;
+        simA = simB;
+        simB = tmp;
+      }
+
+      function render(now) {
+        requestAnimationFrame(render);
+        resize();
+        updateVideoTexture(now);
+        simulate(now);
+
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        gl.viewport(0, 0, canvas.width, canvas.height);
+        gl.useProgram(renderProgram);
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, videoTexture);
+        gl.uniform1i(renderUniforms.uVideo, 0);
+        gl.activeTexture(gl.TEXTURE1);
+        gl.bindTexture(gl.TEXTURE_2D, simA.texture);
+        gl.uniform1i(renderUniforms.uWave, 1);
+        gl.uniform2f(renderUniforms.uResolution, canvas.width, canvas.height);
+        gl.uniform2f(renderUniforms.uVideoSize, video.videoWidth || 1, video.videoHeight || 1);
+        gl.uniform2f(renderUniforms.uSimTexel, 1 / simWidth, 1 / simHeight);
+        gl.uniform1f(renderUniforms.uEncoded, simInfo.encoded);
+        gl.uniform1f(renderUniforms.uMirror, facingMode === "user" ? 1 : 0);
+        gl.uniform1f(renderUniforms.uMode, mode);
+        gl.uniform1f(renderUniforms.uTime, now * 0.001);
+        drawQuad(renderProgram);
+      }
+
+      function transformLandmarkToScreen(lm) {
+        const canvasAspect = canvas.width / Math.max(canvas.height, 1);
+        const videoAspect = (video.videoWidth || 1) / Math.max(video.videoHeight || 1, 1);
+        const ratio = canvasAspect / Math.max(videoAspect, 0.0001);
+        const wide = ratio >= 1 ? 1 : 0;
+        const xScale = wide ? 1 : ratio;
+        const yScale = wide ? 1 / ratio : 1;
+        const mirroredX = facingMode === "user" ? 1 - lm.x : lm.x;
+        const textureY = 1 - lm.y;
+        return {
+          x: (mirroredX - 0.5) / xScale + 0.5,
+          y: (textureY - 0.5) / yScale + 0.5,
+          z: lm.z || 0
+        };
+      }
+
+      function updateHands(results) {
+        const now = performance.now();
+        const landmarksList = results.multiHandLandmarks || [];
+        for (let i = 0; i < MAX_TIPS; i++) tips[i].active = 0;
+
+        landmarksList.slice(0, 2).forEach((landmarks, handIndex) => {
+          let minX = 1;
+          let minY = 1;
+          let maxX = 0;
+          let maxY = 0;
+          let avgTipZ = 0;
+          landmarks.forEach((lm) => {
+            minX = Math.min(minX, lm.x);
+            minY = Math.min(minY, lm.y);
+            maxX = Math.max(maxX, lm.x);
+            maxY = Math.max(maxY, lm.y);
+          });
+          TIP_IDS.forEach((id) => {
+            avgTipZ += landmarks[id].z || 0;
+          });
+          avgTipZ /= TIP_IDS.length;
+
+          const span = Math.max(maxX - minX, maxY - minY);
+          const scaleClose = clamp01((span - 0.22) / 0.48);
+          const zClose = clamp01((-avgTipZ - 0.025) / 0.18);
+          const closeness = clamp01(0.18 + scaleClose * 0.78 + zClose * 0.34);
+          const radius = 0.018 + closeness * 0.045;
+
+          TIP_IDS.forEach((id, tipIndex) => {
+            const slotIndex = handIndex * 5 + tipIndex;
+            const slot = tips[slotIndex];
+            const pos = transformLandmarkToScreen(landmarks[id]);
+            const px = slot.updatedAt > 0 ? slot.x : pos.x;
+            const py = slot.updatedAt > 0 ? slot.y : pos.y;
+            const aspect = canvas.width / Math.max(canvas.height, 1);
+            const motion = Math.hypot((pos.x - px) * aspect, pos.y - py);
+            const inside = pos.x > -0.08 && pos.x < 1.08 && pos.y > -0.08 && pos.y < 1.08;
+
+            slot.px = px;
+            slot.py = py;
+            slot.x = pos.x;
+            slot.y = pos.y;
+            slot.radius = radius;
+            slot.strength = (0.42 + closeness * 1.72 + clamp01(motion * 14) * 1.40) * (inside ? 1 : 0);
+            slot.active = inside ? 1 : 0;
+            slot.updatedAt = now;
+          });
+        });
+      }
+
+      async function initHands() {
+        if (hands) return;
+        if (typeof Hands === "undefined") {
+          showError("MediaPipe Hands failed to load", "请检查网络，或确认 CDN 可访问：\nhttps://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4/hands.js");
+          return;
+        }
+        hands = new Hands({
+          locateFile: (file) => "https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4/" + file
+        });
+        hands.setOptions({
+          maxNumHands: 2,
+          modelComplexity: 1,
+          selfieMode: false,
+          minDetectionConfidence: 0.56,
+          minTrackingConfidence: 0.48
+        });
+        hands.onResults(updateHands);
+      }
+
+      async function handLoop() {
+        if (handLoopStarted) return;
+        handLoopStarted = true;
+        const tick = async () => {
+          if (hands && cameraReady && video.readyState >= 2 && !handsBusy) {
+            handsBusy = true;
+            try {
+              await hands.send({ image: video });
+            } catch (err) {
+              showError("MediaPipe runtime error", err && err.stack ? err.stack : String(err));
+            } finally {
+              handsBusy = false;
+            }
+          }
+          window.setTimeout(tick, 28);
+        };
+        tick();
+      }
+
+      async function stopCamera() {
+        cameraReady = false;
+        if (stream) {
+          stream.getTracks().forEach((track) => track.stop());
+          stream = null;
+        }
+        video.srcObject = null;
+      }
+
+      async function refreshCameraDevices() {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) return;
+        try {
+          const devices = await navigator.mediaDevices.enumerateDevices();
+          cameraDevices = devices.filter((device) => device.kind === "videoinput");
+        } catch (err) {
+          cameraDevices = [];
+        }
+      }
+
+      function getCameraAttempts() {
+        const base = {
+          width: { ideal: 1280 },
+          height: { ideal: 720 },
+          frameRate: { ideal: 30 }
+        };
+        const low = {
+          width: { ideal: 640 },
+          height: { ideal: 480 },
+          frameRate: { ideal: 24 }
+        };
+        const attempts = [];
+
+        if (activeDeviceId) {
+          attempts.push({
+            audio: false,
+            video: Object.assign({}, base, { deviceId: { exact: activeDeviceId } })
+          });
+        }
+
+        attempts.push({
+          audio: false,
+          video: Object.assign({}, base, { facingMode: { ideal: facingMode } })
+        });
+        attempts.push({
+          audio: false,
+          video: Object.assign({}, low, { facingMode: { ideal: facingMode } })
+        });
+        attempts.push({
+          audio: false,
+          video: { facingMode: { ideal: facingMode } }
+        });
+        attempts.push({
+          audio: false,
+          video: true
+        });
+
+        return attempts;
+      }
+
+      async function getStreamWithFallback() {
+        const attempts = getCameraAttempts();
+        let lastErr = null;
+        for (let i = 0; i < attempts.length; i++) {
+          try {
+            return await navigator.mediaDevices.getUserMedia(attempts[i]);
+          } catch (err) {
+            lastErr = err;
+          }
+        }
+        throw lastErr || new Error("No camera constraint attempts were available.");
+      }
+
+      function waitForVideoReady(timeoutMs) {
+        return new Promise((resolve, reject) => {
+          if (video.videoWidth > 0 && video.videoHeight > 0 && video.readyState >= 2) {
+            resolve();
+            return;
+          }
+
+          let done = false;
+          const cleanup = () => {
+            video.removeEventListener("loadedmetadata", onReady);
+            video.removeEventListener("canplay", onReady);
+            window.clearTimeout(timer);
+          };
+          const onReady = () => {
+            if (done) return;
+            if (video.videoWidth > 0 && video.videoHeight > 0) {
+              done = true;
+              cleanup();
+              resolve();
+            }
+          };
+          const timer = window.setTimeout(() => {
+            if (done) return;
+            done = true;
+            cleanup();
+            reject(new Error("视频流已获取，但 video 元数据超时未就绪。"));
+          }, timeoutMs);
+
+          video.addEventListener("loadedmetadata", onReady);
+          video.addEventListener("canplay", onReady);
+        });
+      }
+
+      function describeCameraError(err) {
+        const name = err && err.name ? err.name : "CameraError";
+        const message = err && err.message ? err.message : String(err);
+        const secure = window.isSecureContext || location.hostname === "127.0.0.1" || location.hostname === "localhost";
+        let hint = "请点击“开启摄像头”重试，并在浏览器弹窗中选择允许。";
+
+        if (!secure) {
+          hint = "摄像头需要 HTTPS 或 localhost。请使用 http://127.0.0.1:5173/water_camera_h5.html 打开。";
+        } else if (name === "NotAllowedError" || name === "PermissionDeniedError") {
+          hint = "浏览器拒绝了摄像头权限。请在地址栏/站点设置里允许摄像头，然后点击“开启摄像头”。";
+        } else if (name === "NotFoundError" || name === "DevicesNotFoundError") {
+          hint = "没有检测到可用摄像头，或当前应用内浏览器没有暴露摄像头设备。";
+        } else if (name === "NotReadableError" || name === "TrackStartError") {
+          hint = "摄像头可能正被其他软件占用。关闭占用摄像头的应用后再试。";
+        } else if (name === "OverconstrainedError" || name === "ConstraintNotSatisfiedError") {
+          hint = "摄像头不支持当前分辨率或前后摄像头约束，页面已经尝试降级，请再次点击重试。";
+        }
+
+        return { title: name, detail: message + "\n\n" + hint, hint };
+      }
+
+      async function startCamera(reason) {
+        if (cameraStarting) return;
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          setStartCard(true, "当前浏览器不支持摄像头 API。请换用手机 Safari/Chrome，或系统浏览器打开本地地址。");
+          showError("Camera API is not available", "当前浏览器没有 navigator.mediaDevices.getUserMedia，无法开启摄像头。");
+          return;
+        }
+        cameraStarting = true;
+        switchBtn.disabled = true;
+        startBtn.disabled = true;
+        clearError();
+        setStatus("正在请求摄像头权限...");
+        setStartCard(true, reason === "auto" ? "如果没有弹出权限，请点击下方按钮手动开启摄像头。" : "正在打开摄像头，请在权限弹窗中选择允许。");
+
+        try {
+          await stopCamera();
+          await refreshCameraDevices();
+          stream = await getStreamWithFallback();
+          video.muted = true;
+          video.playsInline = true;
+          video.setAttribute("playsinline", "");
+          video.setAttribute("webkit-playsinline", "");
+          video.srcObject = stream;
+          const playPromise = video.play();
+          await Promise.all([playPromise, waitForVideoReady(5200)]);
+
+          const track = stream.getVideoTracks()[0];
+          const settings = track && track.getSettings ? track.getSettings() : {};
+          activeDeviceId = settings.deviceId || activeDeviceId;
+          if (settings.facingMode) facingMode = settings.facingMode === "environment" ? "environment" : "user";
+
+          cameraReady = true;
+          setStartCard(false);
+          await refreshCameraDevices();
+          await initHands();
+          await handLoop();
+          setStatus("摄像头已开启：" + (facingMode === "user" ? "前摄像头镜像" : "后摄像头") + " · " + simInfo.label + " FBO");
+        } catch (err) {
+          await stopCamera();
+          const info = describeCameraError(err);
+          setStartCard(true, info.hint);
+          showError("Camera permission or device error: " + info.title, info.detail);
+        } finally {
+          cameraStarting = false;
+          switchBtn.disabled = false;
+          startBtn.disabled = false;
+        }
+      }
+
+      function prepareNextCamera() {
+        if (cameraDevices.length > 1) {
+          const currentIndex = cameraDevices.findIndex((device) => device.deviceId === activeDeviceId);
+          const nextIndex = currentIndex >= 0 ? (currentIndex + 1) % cameraDevices.length : 0;
+          activeDeviceId = cameraDevices[nextIndex].deviceId;
+          const label = (cameraDevices[nextIndex].label || "").toLowerCase();
+          if (/back|rear|environment|后|背/.test(label)) facingMode = "environment";
+          if (/front|user|face|前/.test(label)) facingMode = "user";
+        } else {
+          activeDeviceId = "";
+          facingMode = facingMode === "user" ? "environment" : "user";
+        }
+      }
+
+      function setMode(nextMode) {
+        mode = nextMode;
+        liquidBtn.classList.toggle("active", mode < 0.5);
+        crystalBtn.classList.toggle("active", mode > 0.5);
+      }
+
+      function pointerToUv(event) {
+        const rect = canvas.getBoundingClientRect();
+        return {
+          x: (event.clientX - rect.left) / Math.max(rect.width, 1),
+          y: 1 - (event.clientY - rect.top) / Math.max(rect.height, 1)
+        };
+      }
+
+      function handlePointer(event) {
+        const uv = pointerToUv(event);
+        const now = performance.now();
+        manualTip.px = manualTip.x;
+        manualTip.py = manualTip.y;
+        manualTip.x = uv.x;
+        manualTip.y = uv.y;
+        manualTip.active = 1;
+        manualTip.strength = 1.8;
+        manualTip.radius = 0.035;
+        manualTip.updatedAt = now;
+      }
+
+      function initWebGL() {
+        gl = canvas.getContext("webgl", {
+          alpha: false,
+          antialias: false,
+          depth: false,
+          stencil: false,
+          preserveDrawingBuffer: false,
+          powerPreference: "high-performance"
+        }) || canvas.getContext("experimental-webgl");
+
+        if (!gl) {
+          showError("WebGL1 is not available", "当前浏览器不支持 WebGL1，无法运行水波 shader。");
+          return false;
+        }
+
+        simProgram = createProgram(VS, SIM_FS, "wave simulation");
+        renderProgram = createProgram(VS, RENDER_FS, "camera render");
+        simUniforms = getUniforms(simProgram, [
+          "uState",
+          "uTexel",
+          "uResolution",
+          "uTips[0]",
+          "uTipData[0]",
+          "uEncoded",
+          "uMode",
+          "uTime"
+        ]);
+        renderUniforms = getUniforms(renderProgram, [
+          "uVideo",
+          "uWave",
+          "uResolution",
+          "uVideoSize",
+          "uSimTexel",
+          "uEncoded",
+          "uMirror",
+          "uMode",
+          "uTime"
+        ]);
+
+        quadBuffer = gl.createBuffer();
+        gl.bindBuffer(gl.ARRAY_BUFFER, quadBuffer);
+        gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([
+          -1, -1,
+           1, -1,
+          -1,  1,
+           1,  1
+        ]), gl.STATIC_DRAW);
+
+        videoTexture = createVideoTexture();
+        simInfo = chooseSimulationFormat();
+        resize();
+        return true;
+      }
+
+      liquidBtn.addEventListener("click", () => setMode(0));
+      crystalBtn.addEventListener("click", () => setMode(1));
+      startBtn.addEventListener("click", () => startCamera("gesture"));
+      switchBtn.addEventListener("click", async () => {
+        await refreshCameraDevices();
+        prepareNextCamera();
+        await startCamera("switch");
+      });
+
+      canvas.addEventListener("pointerdown", handlePointer, { passive: true });
+      canvas.addEventListener("pointermove", handlePointer, { passive: true });
+      window.addEventListener("resize", resize);
+      window.addEventListener("orientationchange", () => window.setTimeout(resize, 250));
+
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        setStartCard(true, "当前浏览器不支持摄像头 API。请复制本地地址到 Chrome、Edge 或 Safari 打开。");
+        showError("Camera API is not available", "当前浏览器不支持 getUserMedia。请使用手机 Safari/Chrome 或桌面 Chrome/Edge。");
+      } else if (initWebGL()) {
+        setStatus("WebGL 已就绪，正在等待摄像头权限...");
+        requestAnimationFrame(render);
+        startCamera("auto");
+      }
+    })();
+  </script>
+</body>
+</html>
